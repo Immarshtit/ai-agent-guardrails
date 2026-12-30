@@ -135,7 +135,8 @@ try {
     Assert-Case '9b. -ExtraSecretPatterns 로 프로젝트 전용 비밀 파일 추가 탐지' ($r9b.rc -eq 1 -and $n9b -eq 4) $r9b.raw
     & git -C $tmp rm -q -f id_rsa config/credentials.json certs/server.pem private-notes.md 2>$null
 
-    foreach ($name in 'credentials-prod.json', 'id_rsa_backup', '.env-prod.json', '.env_local') {
+    foreach ($name in 'credentials-prod.json', 'id_rsa_backup', '.env-prod.json', '.env_local',
+                      'credentials2.json', 'aws-credentials.json', 'id_rsa2', '.env-', '.env_') {
         Write-Utf8File (Join-Path $tmp $name) "placeholder" $false
         & git -C $tmp add -- $name
         $result = Run-Guard $tmp -PathsArg $name
@@ -143,6 +144,12 @@ try {
         Assert-Case "9c. Block $name" ($result.rc -eq 1 -and $hits.Count -eq 1) $result.raw
         & git -C $tmp rm -q -f -- $name
     }
+
+    Write-Utf8File (Join-Path $tmp 'aws.txt') ('AKIA' + ('X' * 16)) $false
+    & git -C $tmp add -- aws.txt
+    $aws = Run-Guard $tmp -PathsArg 'aws.txt'
+    Assert-Case '9d. AWS access key' ($aws.rc -eq 1 -and $aws.raw -match 'AwsAccessKey') $aws.raw
+    & git -C $tmp rm -q -f -- aws.txt
 
     # Case 10: 지침 파일 줄 수 상한 (-MaxInstructionLines) — 기본은 꺼짐
     Write-Utf8File (Join-Path $tmp 'AGENTS.md') ((1..12 | ForEach-Object { "- rule $_" }) -join "`n") $false
@@ -156,12 +163,13 @@ try {
     Assert-Case '10c. 12줄 <= 20줄 상한 통과' ($r10c.rc -eq 0) $r10c.raw
 
     # Case 11: -ExtraCheck — 실패하는 추가 검사 스크립트는 FAIL, 통과하면 통과
-    Write-Utf8File (Join-Path $tmp 'checks/fail.ps1') "exit 3`n" $false
+    Write-Utf8File (Join-Path $tmp 'checks/fail.ps1') "Write-Output 'private-marker'`nexit 3`n" $false
     Write-Utf8File (Join-Path $tmp 'checks/pass.ps1') "exit 0`n" $false
     $r11a = Run-Guard $tmp -Extra @('-ExtraCheck', 'checks/fail.ps1')
     $r11b = Run-Guard $tmp -Extra @('-ExtraCheck', 'checks/pass.ps1')
     $hasExtra = @($r11a.json.findings | Where-Object { $_.check -eq 'ExtraCheck' }).Count -eq 1
     Assert-Case '11a. -ExtraCheck 실패 스크립트 FAIL' ($r11a.rc -eq 1 -and $hasExtra) $r11a.raw
+    Assert-Case '11c. ExtraCheck output redacted' ($r11a.raw -notmatch 'private-marker' -and $r11a.raw -match 'exit 3\): fail\.ps1') $r11a.raw
     Assert-Case '11b. -ExtraCheck 통과 스크립트 통과' ($r11b.rc -eq 0) $r11b.raw
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue

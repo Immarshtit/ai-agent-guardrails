@@ -90,20 +90,19 @@ $maxScanBytes = 2MB
 
 $secretFilePatterns = @(
     '(^|/)[^/]*token[^/]*\.txt$',
-    '(^|/)\.?credentials?([._-][^/]*)?$',
+    '(^|/)[^/]*credentials?[^/]*$',
     '(^|/)auth\.json$',
     '(^|/)oauth_creds\.json$',
     '(^|/)google_accounts\.json$',
     '(^|/)service[-_]account[^/]*\.json$',
-    '(^|/)\.env$',
-    '(^|/)\.env[-_][^/]+$',
-    '(^|/)\.env\.(?!example$|sample$|template$).+$',
-    '(^|/)id_(rsa|dsa|ecdsa|ed25519)([._-][^/]*)?$',
+    '(^|/)\.env(?!(?:\.(?:example|sample|template))$)[^/]*$',
+    '(^|/)id_(?:rsa|dsa|ecdsa|ed25519)[^/]*$',
     '(^|/)\.(netrc|pgpass|pypirc)$',
     '\.(pem|key|pfx|p12|jks|keystore)$'
 ) + $ExtraSecretPatterns
 
 $secretContentRules = @(
+    @{ Name = 'AwsAccessKey';       Pattern = '\bAKIA[0-9A-Z]{16}\b' }
     @{ Name = 'PrivateKey';         Pattern = '-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----' }
     @{ Name = 'DiscordWebhook';     Pattern = 'https://discord(?:app)?\.com/api/webhooks/\d{10,}/[A-Za-z0-9_-]{20,}' }
     @{ Name = 'OpenAIAnthropicKey'; Pattern = '\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{24,}\b' }
@@ -291,10 +290,11 @@ foreach ($extra in $ExtraCheck) {
         continue
     }
     $hostExe = (Get-Process -Id $PID).Path
-    $extraOut = & $hostExe -NoProfile -File $extraPath 2>&1
+    $chkName = Split-Path -Leaf $extraPath
+    & $hostExe -NoProfile -File $extraPath *> $null
     if ($LASTEXITCODE -ne 0) {
-        Add-Finding -Check 'ExtraCheck' -Severity 'FAIL' -File $extra -Line 0 `
-            -Message ("추가 검사 실패 (exit $LASTEXITCODE): " + (($extraOut | Select-Object -Last 3) -join ' | ')) `
+        Add-Finding -Check 'ExtraCheck' -Severity 'FAIL' -File $chkName -Line 0 `
+            -Message "추가 검사 실패 (exit $LASTEXITCODE): $chkName" `
             -Fix '추가 검사 스크립트의 출력을 확인하세요.'
     }
 }

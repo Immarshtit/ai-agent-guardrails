@@ -23,6 +23,7 @@ description: >-
 - `transcript.jsonl` 전체 읽기 금지. 아래 둘 중 더 싼 쪽을 쓴다:
   1. **사용자 원문만 추출 (우선)**: `<Artifact Directory Path>\.system_generated\logs\transcript.jsonl` 에서 `"source":"USER_EXPLICIT"` 줄의 `step_index` 와 `content` 앞부분만 짧은 명령으로 추출해 확인한다.
   2. **긴 도구 결과·복잡한 결정 추적**: `research` 서브에이전트(`Model: "flash"`)에 `transcript.jsonl` 검색을 위임해 누락된 결정·확정 값만 5줄 이내 요약으로 돌려받는다.
+     단, 비밀값·개인정보가 포함됐을 수 있는 대화 로그는 외부 모델에 넘기지 않고 로컬 원문 추출만 사용한다.
 
 ## 3단계: 정리 및 보고
 1. 복구된 최신 상태(목표·금지 경계·수정 파일·확정 수치·남은 일)로 `session_state.md` 를 1~2 KB 이내로 덮어쓴다(`ArtifactMetadata: UserFacing=false, RequestFeedback=false`).
